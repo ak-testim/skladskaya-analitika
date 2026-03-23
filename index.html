@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Складская аналитика — IoT-мониторинг складской техники</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --color-bg: #0A0E1A;
+            --color-bg-card: #111827;
+            --color-bg-card-hover: #1a2332;
+            --color-accent: #00D4AA;
+            --color-accent-dim: rgba(0, 212, 170, 0.15);
+            --color-accent-glow: rgba(0, 212, 170, 0.3);
+            --color-warning: #FF6B35;
+            --color-warning-dim: rgba(255, 107, 53, 0.15);
+            --color-text: #E8ECF4;
+            --color-text-dim: #8892A8;
+            --color-text-muted: #5A6478;
+            --color-border: #1E293B;
+            --color-gradient-1: #00D4AA;
+            --color-gradient-2: #0099FF;
+            --font-main: 'Manrope', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+            --radius: 16px;
+            --radius-sm: 10px;
+            --max-width: 1140px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: var(--font-main);
+            background: var(--color-bg);
+            color: var(--color-text);
+            line-height: 1.65;
+            overflow-x: hidden;
+        }
+
+        /* Background pattern */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background:
+                radial-gradient(ellipse 800px 600px at 20% 10%, rgba(0, 212, 170, 0.06), transparent),
+                radial-gradient(ellipse 600px 400px at 80% 50%, rgba(0, 153, 255, 0.04), transparent),
+                radial-gradient(ellipse 500px 500px at 50% 90%, rgba(0, 212, 170, 0.03), transparent);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .container {
+            max-width: var(--max-width);
+            margin: 0 auto;
+            padding: 0 24px;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* ===== ANIMATIONS ===== */
+        .reveal {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: opacity 0.7s ease, transform 0.7s ease;
+        }
+
+        .reveal.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .reveal-delay-1 { transition-delay: 0.1s; }
+        .reveal-delay-2 { transition-delay: 0.2s; }
+        .reveal-delay-3 { transition-delay: 0.3s; }
+        .reveal-delay-4 { transition-delay: 0.4s; }
+
+        /* ===== HEADER ===== */
+        .header {
+            padding: 20px 0;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 100;
+            background: rgba(10, 14, 26, 0.85);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--color-border);
+        }
+
+        .header .container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+        }
+
+        .logo-icon {
+            width: 36px;
+            height: 36px;
+            background: linear-gradient(135deg, var(--color-gradient-1), var(--color-gradient-2));
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+        }
+
+        .logo-text {
+            font-weight: 700;
+            font-size: 18px;
+            color: var(--color-text);
+            letter-spacing: -0.02em;
+        }
+
+        .header-cta {
+            display: inline-flex;
+            align-items: center;
+            padding: 10px 24px;
+            background: var(--color-accent);
+            color: var(--color-bg);
+            font-weight: 700;
+            font-size: 14px;
+            border-radius: 50px;
+            text-decoration: none;
+            transition: all 0.3s ease;
+        }
+
+        .header-cta:hover {
+            box-shadow: 0 0 30px var(--color-accent-glow);
+            transform: translateY(-1px);
+        }
+
+        /* ===== HERO ===== */
+        .hero {
+            padding: 160px 0 100px;
+            position: relative;
+        }
+
+        .hero-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 18px;
+            background: var(--color-accent-dim);
+            border: 1px solid rgba(0, 212, 170, 0.2);
+            border-radius: 50px;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--color-accent);
+            margin-bottom: 28px;
+        }
+
+        .hero-badge::before {
+            content: '';
+            width: 8px;
+            height: 8px;
+            background: var(--color-accent);
+            border-radius: 50%;
+            animation: pulse-dot 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        .hero h1 {
+            font-size: clamp(36px, 5vw, 56px);
+            font-weight: 800;
+            line-height: 1.15;
+            letter-spacing: -0.03em;
+            margin-bottom: 24px;
+            max-width: 800px;
+        }
+
+        .hero h1 .highlight {
+            background: linear-gradient(135deg, var(--color-gradient-1), var(--color-gradient-2));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .hero-sub {
+            font-size: 19px;
+            color: var(--color-text-dim);
+            max-width: 620px;
+            margin-bottom: 40px;
+            line-height: 1.7;
+        }
+
+        .hero-stats {
+            display: flex;
+            gap: 32px;
+            margin-bottom: 44px;
+            flex-wrap: wrap;
+        }
+
+        .hero-stat {
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+        }
+
+        .hero-stat-value {
+            font-family: var(--font-mono);
+            font-size: 28px;
+            font-weight: 500;
+            color: var(--color-accent);
+        }
+
+        .hero-stat-label {
+            font-size: 14px;
+            color: var(--color-text-dim);
+        }
+
+        .cta-group {
+            display: flex;
+            gap: 16px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .btn-primary {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 16px 36px;
+            background: var(--color-accent);
+            color: var(--color-bg);
+            font-weight: 700;
+            font-size: 16px;
+            border-radius: 50px;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            border: none;
+            cursor: pointer;
+            font-family: var(--font-main);
+        }
+
+        .btn-primary:hover {
+            box-shadow: 0 0 40px var(--color-accent-glow);
+            transform: translateY(-2px);
+        }
+
+        .btn-secondary {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 16px 32px;
+            background: transparent;
+            color: var(--color-text);
+            font-weight: 600;
+            font-size: 16px;
+            border-radius: 50px;
+            text-decoration: none;
+            border: 1px solid var(--color-border);
+            transition: all 0.3s ease;
+        }
+
+        .btn-secondary:hover {
+            border-color: var(--color-text-dim);
+            background: rgba(255,255,255,0.03);
+        }
+
+        /* ===== SECTIONS ===== */
+        section {
+            padding: 100px 0;
+        }
+
+        .section-label {
+            font-family: var(--font-mono);
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--color-accent);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 16px;
+        }
+
+        .section-title {
+            font-size: clamp(28px, 3.5vw, 40px);
+            font-weight: 800;
+            line-height: 1.2;
+            letter-spacing: -0.02em;
+            margin-bottom: 20px;
+            max-width: 700px;
+        }
+
+        .section-desc {
+            font-size: 17px;
+            color: var(--color-text-dim);
+            max-width: 600px;
+            margin-bottom: 48px;
+            line-height: 1.7;
+        }
+
+        /* ===== PROBLEMS ===== */
+        .problems-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+
+        .problem-card {
+            padding: 28px;
+            background: var(--color-bg-card);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .problem-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: var(--color-warning);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .problem-card:hover {
+            border-color: rgba(255, 107, 53, 0.3);
+            background: var(--color-bg-card-hover);
+        }
+
+        .problem-card:hover::before {
+            opacity: 1;
+        }
+
+        .problem-icon {
+            width: 44px;
+            height: 44px;
+            background: var(--color-warning-dim);
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            margin-bottom: 16px;
+        }
+
+        .problem-card h3 {
+            font-size: 16px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            color: var(--color-text);
+        }
+
+        .problem-card p {
+            font-size: 14px;
+            color: var(--color-text-dim);
+            line-height: 1.6;
+        }
+
+        /* ===== AHA MOMENT ===== */
+        .aha-section {
+            background: linear-gradient(135deg, rgba(0, 212, 170, 0.08), rgba(0, 153, 255, 0.05));
+            border-top: 1px solid rgba(0, 212, 170, 0.15);
+            border-bottom: 1px solid rgba(0, 212, 170, 0.15);
+        }
+
+        .aha-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 60px;
+            align-items: center;
+        }
+
+        .aha-text h2 {
+            font-size: clamp(28px, 3.5vw, 38px);
+            font-weight: 800;
+            line-height: 1.2;
+            letter-spacing: -0.02em;
+            margin-bottom: 20px;
+        }
+
+        .aha-text p {
+            font-size: 17px;
+            color: var(--color-text-dim);
+            margin-bottom: 24px;
+            line-height: 1.7;
+        }
+
+        .aha-features {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .aha-feature {
+            display: flex;
+            gap: 14px;
+            align-items: flex-start;
+        }
+
+        .aha-feature-icon {
+            width: 32px;
+            height: 32px;
+            min-width: 32px;
+            background: var(--color-accent-dim);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            margin-top: 2px;
+        }
+
+        .aha-feature strong {
+            display: block;
+            font-size: 15px;
+            margin-bottom: 2px;
+        }
+
+        .aha-feature span {
+            font-size: 14px;
+            color: var(--color-text-dim);
+        }
+
+        .aha-visual {
+            background: var(--color-bg-card);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius);
+            padding: 32px;
+            position: relative;
+        }
+
+        .aha-pilot-card {
+            text-align: center;
+        }
+
+        .aha-pilot-card .big-number {
+            font-family: var(--font-mono);
+            font-size: 72px;
+            font-weight: 500;
+            background: linear-gradient(135deg, var(--color-gradient-1), var(--color-gradient-2));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            line-height: 1;
+            margin-bottom: 8px;
+        }
+
+        .aha-pilot-card .big-label {
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .aha-pilot-card .big-sub {
+            font-size: 14px;
+            color: var(--color-text-dim);
+            margin-bottom: 28px;
+        }
+
+        .pilot-features {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            text-align: left;
+        }
+
+        .pilot-feature {
+            padding: 16px;
+            background: var(--color-bg);
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--color-border);
+        }
+
+        .pilot-feature .pf-value {
+            font-family: var(--font-mono);
+            font-size: 18px;
+            color: var(--color-accent);
+            font-weight: 500;
+        }
+
+        .pilot-feature .pf-label {
+            font-size: 13px;
+            color: var(--color-text-dim);
+            margin-top: 2px;
+        }
+
+        /* ===== VALUES GRID ===== */
+        .values-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+        }
+
+        .value-card {
+            padding: 32px;
+            background: var(--color-bg-card);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius);
+            transition: all 0.3s ease;
+        }
+
+        .value-card:hover {
+            border-color: rgba(0, 212, 170, 0.3);
+            background: var(--color-bg-card-hover);
+        }
+
+        .value-icon {
+            width: 48px;
+            height: 48px;
+            background: var(--color-accent-dim);
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            margin-bottom: 18px;
+        }
+
+        .value-card h3 {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        .value-card p {
+            font-size: 15px;
+            color: var(--color-text-dim);
+            line-height: 1.6;
+        }
+
+        /* ===== HOW IT WORKS ===== */
+        .steps {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 24px;
+            position: relative;
+        }
+
+        .step {
+            padding: 32px;
+            background: var(--color-bg-card);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius);
+            position: relative;
+            transition: all 0.3s ease;
+        }
+
+        .step:hover {
+            border-color: rgba(0, 212, 170, 0.3);
+        }
+
+        .step-number {
+            font-family: var(--font-mono);
+            font-size: 48px;
+            font-weight: 500;
+            background: linear-gradient(135deg, var(--color-gradient-1), var(--color-gradient-2));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            line-height: 1;
+            margin-bottom: 16px;
+        }
+
+        .step h3 {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+
+        .step p {
+            font-size: 14px;
+            color: var(--color-text-dim);
+            line-height: 1.6;
+        }
+
+        .step-details {
+            margin-top: 16px;
+            padding-top: 16px;
+            border-top: 1px solid var(--color-border);
+        }
+
+        .step-detail {
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--color-text-dim);
+            margin-bottom: 6px;
+        }
+
+        .step-detail::before {
+            content: '';
+            width: 5px;
+            height: 5px;
+            min-width: 5px;
+            background: var(--color-accent);
+            border-radius: 50%;
+            margin-top: 6px;
+        }
+
+        /* ===== COMPARISON ===== */
+        .comparison {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+        }
+
+        .compare-card {
+            padding: 36px;
+            border-radius: var(--radius);
+            border: 1px solid var(--color-border);
+        }
+
+        .compare-card.bad {
+            background: rgba(255, 107, 53, 0.05);
+            border-color: rgba(255, 107, 53, 0.2);
+        }
+
+        .compare-card.good {
+            background: rgba(0, 212, 170, 0.05);
+            border-color: rgba(0, 212, 170, 0.2);
+        }
+
+        .compare-card h3 {
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 24px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .compare-item {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 16px;
+            align-items: flex-start;
+        }
+
+        .compare-item-icon {
+            font-size: 18px;
+            min-width: 24px;
+            text-align: center;
+            margin-top: 1px;
+        }
+
+        .compare-item p {
+            font-size: 15px;
+            color: var(--color-text-dim);
+            line-height: 1.5;
+        }
+
+        .compare-savings {
+            margin-top: 28px;
+            padding: 20px;
+            background: var(--color-bg);
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--color-border);
+        }
+
+        .compare-savings p {
+            font-size: 14px;
+            color: var(--color-text-dim);
+        }
+
+        .compare-savings .save-value {
+            font-family: var(--font-mono);
+            font-size: 24px;
+            color: var(--color-accent);
+            font-weight: 500;
+        }
+
+        /* ===== EQUIPMENT ===== */
+        .equip-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+        }
+
+        .equip-item {
+            padding: 24px 20px;
+            background: var(--color-bg-card);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius);
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .equip-item:hover {
+            border-color: rgba(0, 212, 170, 0.3);
+            transform: translateY(-3px);
+        }
+
+        .equip-icon {
+            font-size: 36px;
+            margin-bottom: 12px;
+        }
+
+        .equip-item h4 {
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        /* ===== DOUBTS ===== */
+        .doubts-list {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            max-width: 800px;
+        }
+
+        .doubt-item {
+            padding: 28px 32px;
+            background: var(--color-bg-card);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius);
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .doubt-item:hover {
+            border-color: rgba(0, 212, 170, 0.3);
+        }
+
+        .doubt-q {
+            font-size: 17px;
+            font-weight: 700;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .doubt-q::after {
+            content: '+';
+            font-size: 24px;
+            color: var(--color-accent);
+            transition: transform 0.3s ease;
+            min-width: 24px;
+            text-align: center;
+        }
+
+        .doubt-item.open .doubt-q::after {
+            transform: rotate(45deg);
+        }
+
+        .doubt-a {
+            font-size: 15px;
+            color: var(--color-text-dim);
+            line-height: 1.7;
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.4s ease, margin-top 0.3s ease;
+        }
+
+        .doubt-item.open .doubt-a {
+            max-height: 200px;
+            margin-top: 16px;
+        }
+
+        /* ===== WHY NOW ===== */
+        .why-now-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+        }
+
+        .why-now-card {
+            padding: 28px;
+            background: var(--color-bg-card);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius);
+            display: flex;
+            gap: 16px;
+            align-items: flex-start;
+            transition: all 0.3s ease;
+        }
+
+        .why-now-card:hover {
+            border-color: rgba(0, 212, 170, 0.3);
+        }
+
+        .why-now-icon {
+            font-size: 28px;
+            min-width: 40px;
+        }
+
+        .why-now-card h4 {
+            font-size: 16px;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+
+        .why-now-card p {
+            font-size: 14px;
+            color: var(--color-text-dim);
+            line-height: 1.6;
+        }
+
+        /* ===== FORM ===== */
+        .form-section {
+            background: linear-gradient(135deg, rgba(0, 212, 170, 0.1), rgba(0, 153, 255, 0.06));
+            border-top: 1px solid rgba(0, 212, 170, 0.15);
+        }
+
+        .form-wrapper {
+            max-width: 520px;
+            margin: 0 auto;
+            text-align: center;
+        }
+
+        .form-wrapper h2 {
+            font-size: clamp(28px, 3.5vw, 38px);
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            margin-bottom: 12px;
+        }
+
+        .form-wrapper .form-sub {
+            font-size: 17px;
+            color: var(--color-text-dim);
+            margin-bottom: 40px;
+            line-height: 1.7;
+        }
+
+        .form {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .form input {
+            padding: 16px 20px;
+            background: var(--color-bg);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-sm);
+            color: var(--color-text);
+            font-size: 16px;
+            font-family: var(--font-main);
+            transition: border-color 0.3s ease;
+            outline: none;
+        }
+
+        .form input::placeholder {
+            color: var(--color-text-muted);
+        }
+
+        .form input:focus {
+            border-color: var(--color-accent);
+            box-shadow: 0 0 0 3px var(--color-accent-dim);
+        }
+
+        .form .btn-primary {
+            width: 100%;
+            justify-content: center;
+            padding: 18px;
+            font-size: 17px;
+        }
+
+        .form-note {
+            font-size: 13px;
+            color: var(--color-text-muted);
+            margin-top: 8px;
+        }
+
+        /* ===== FOOTER ===== */
+        .footer {
+            padding: 40px 0;
+            border-top: 1px solid var(--color-border);
+            text-align: center;
+        }
+
+        .footer p {
+            font-size: 14px;
+            color: var(--color-text-muted);
+        }
+
+        .footer .footer-brand {
+            font-weight: 700;
+            color: var(--color-text-dim);
+        }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 900px) {
+            .aha-content {
+                grid-template-columns: 1fr;
+                gap: 40px;
+            }
+            .values-grid {
+                grid-template-columns: 1fr;
+            }
+            .steps {
+                grid-template-columns: 1fr;
+            }
+            .comparison {
+                grid-template-columns: 1fr;
+            }
+            .equip-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .why-now-grid {
+                grid-template-columns: 1fr;
+            }
+            .hero-stats {
+                gap: 20px;
+            }
+        }
+
+        @media (max-width: 600px) {
+            section {
+                padding: 70px 0;
+            }
+            .hero {
+                padding: 130px 0 70px;
+            }
+            .problems-grid {
+                grid-template-columns: 1fr;
+            }
+            .pilot-features {
+                grid-template-columns: 1fr;
+            }
+            .hero-stat-value {
+                font-size: 22px;
+            }
+            .header-cta {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="header">
+    <div class="container">
+        <a href="#" class="logo">
+            <div class="logo-icon">&#9881;</div>
+            <span class="logo-text">Складская аналитика</span>
+        </a>
+        <a href="#pilot" class="header-cta">Бесплатный пилот &#8594;</a>
+    </div>
+</header>
+
+<!-- HERO -->
+<section class="hero">
+    <div class="container">
+        <div class="hero-badge reveal">IoT-мониторинг складской техники</div>
+        <h1 class="reveal reveal-delay-1">
+            Ваша техника рассказывает о себе всё.<br>
+            <span class="highlight">Вы просто пока не слышите.</span>
+        </h1>
+        <p class="hero-sub reveal reveal-delay-2">
+            Ставим датчики на погрузчики, штабелёры и ричтраки — вы видите реальное состояние, загрузку и проблемы каждой единицы. До того, как она сломается.
+        </p>
+        <div class="hero-stats reveal reveal-delay-3">
+            <div class="hero-stat">
+                <span class="hero-stat-value">-70%</span>
+                <span class="hero-stat-label">простоев</span>
+            </div>
+            <div class="hero-stat">
+                <span class="hero-stat-value">1.5М &#8381;</span>
+                <span class="hero-stat-label">экономия / год (20 ед.)</span>
+            </div>
+            <div class="hero-stat">
+                <span class="hero-stat-value">24/7</span>
+                <span class="hero-stat-label">мониторинг</span>
+            </div>
+        </div>
+        <div class="cta-group reveal reveal-delay-4">
+            <a href="#pilot" class="btn-primary">Записаться на пилот &#8594;</a>
+            <a href="#how" class="btn-secondary">Как это работает</a>
+        </div>
+    </div>
+</section>
+
+<!-- PROBLEMS -->
+<section id="problems">
+    <div class="container">
+        <div class="section-label reveal">Знакомая ситуация?</div>
+        <h2 class="section-title reveal">Вы узнаёте это на своём складе?</h2>
+        <p class="section-desc reveal">Большинство складов теряют миллионы рублей в год из-за проблем, которые можно было увидеть заранее.</p>
+        <div class="problems-grid">
+            <div class="problem-card reveal">
+                <div class="problem-icon">&#9888;</div>
+                <h3>Техника ломается внезапно</h3>
+                <p>Погрузчик встал в пиковый сезон — весь склад парализован. Аварийный ремонт стоит в 2-3 раза дороже планового.</p>
+            </div>
+            <div class="problem-card reveal reveal-delay-1">
+                <div class="problem-icon">&#128165;</div>
+                <h3>Операторы бьют технику</h3>
+                <p>Удары о стеллажи, резкие торможения — вы узнаёте только когда уже сломалось. А замена стоит сотни тысяч.</p>
+            </div>
+            <div class="problem-card reveal reveal-delay-2">
+                <div class="problem-icon">&#128267;</div>
+                <h3>Аккумуляторы умирают раньше срока</h3>
+                <p>Неправильная зарядка убивает батареи. Замена одной — 200 000-600 000 &#8381;. А вы не знали, что проблема копилась месяцами.</p>
+            </div>
+            <div class="problem-card reveal reveal-delay-3">
+                <div class="problem-icon">&#128200;</div>
+                <h3>Бюджет — каждый год сюрприз</h3>
+                <p>Невозможно спланировать расходы на обслуживание. Руководство спрашивает цифры — а вам нечего показать.</p>
+            </div>
+            <div class="problem-card reveal reveal-delay-4">
+                <div class="problem-icon">&#128683;</div>
+                <h3>Непонятно, что с парком</h3>
+                <p>Какая техника перегружена? Какая простаивает? Нужна ли новая — или хватит перераспределить старую? Нет данных — нет ответа.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- AHA MOMENT -->
+<section class="aha-section" id="pilot-info">
+    <div class="container">
+        <div class="aha-content">
+            <div class="aha-text reveal">
+                <div class="section-label">Попробуйте бесплатно</div>
+                <h2>Бесплатный пилот на 2 месяца</h2>
+                <p>Поставим датчики на 5-10 единиц вашей техники. Никаких обязательств. Через 2 месяца вы получите отчёт с реальными данными — что происходит с вашей техникой на самом деле.</p>
+                <div class="aha-features">
+                    <div class="aha-feature">
+                        <div class="aha-feature-icon">&#128202;</div>
+                        <div>
+                            <strong>Увидите реальную загрузку</strong>
+                            <span>Какая техника работает на износ, а какая простаивает без дела</span>
+                        </div>
+                    </div>
+                    <div class="aha-feature">
+                        <div class="aha-feature-icon">&#128269;</div>
+                        <div>
+                            <strong>Узнаете про скрытые проблемы</strong>
+                            <span>Датчики находят то, что не видно при обычном осмотре</span>
+                        </div>
+                    </div>
+                    <div class="aha-feature">
+                        <div class="aha-feature-icon">&#128176;</div>
+                        <div>
+                            <strong>Посчитаете реальные потери</strong>
+                            <span>Конкретные цифры: сколько теряете на простоях и аварийных ремонтах</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="aha-visual reveal reveal-delay-2">
+                <div class="aha-pilot-card">
+                    <div class="big-number">0 &#8381;</div>
+                    <div class="big-label">Стоимость пилота</div>
+                    <div class="big-sub">Датчики, установка, мониторинг — всё бесплатно</div>
+                    <div class="pilot-features">
+                        <div class="pilot-feature">
+                            <div class="pf-value">2 мес.</div>
+                            <div class="pf-label">Срок пилота</div>
+                        </div>
+                        <div class="pilot-feature">
+                            <div class="pf-value">5-10 ед.</div>
+                            <div class="pf-label">Техники</div>
+                        </div>
+                        <div class="pilot-feature">
+                            <div class="pf-value">1-2 ч.</div>
+                            <div class="pf-label">Установка</div>
+                        </div>
+                        <div class="pilot-feature">
+                            <div class="pf-value">24/7</div>
+                            <div class="pf-label">Мониторинг</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- VALUES -->
+<section id="values">
+    <div class="container">
+        <div class="section-label reveal">Что вы получите</div>
+        <h2 class="section-title reveal">Полная картина по технике — в одном окне</h2>
+        <p class="section-desc reveal">Не со слов механика, а по реальным данным с датчиков.</p>
+        <div class="values-grid">
+            <div class="value-card reveal">
+                <div class="value-icon">&#128225;</div>
+                <h3>Предупреждения до поломки</h3>
+                <p>Датчики видят износ за 2-6 недель до отказа. Вы планируете ремонт, а не бросаете всё и тушите пожар.</p>
+            </div>
+            <div class="value-card reveal reveal-delay-1">
+                <div class="value-icon">&#128101;</div>
+                <h3>Контроль операторов</h3>
+                <p>Каждый удар, каждое нарушение зафиксировано с привязкой к оператору. Люди начинают ездить аккуратнее.</p>
+            </div>
+            <div class="value-card reveal reveal-delay-2">
+                <div class="value-icon">&#128200;</div>
+                <h3>Данные для решений</h3>
+                <p>Купить новую технику? Списать старую? Перебросить на другой участок? Теперь вы решаете на основе цифр.</p>
+            </div>
+            <div class="value-card reveal reveal-delay-3">
+                <div class="value-icon">&#128176;</div>
+                <h3>Предсказуемый бюджет</h3>
+                <p>Вы знаете, сколько потратите в следующем квартале. Больше никаких сюрпризов на планёрках.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section id="how">
+    <div class="container">
+        <div class="section-label reveal">Как это работает</div>
+        <h2 class="section-title reveal">Три шага — и ваш парк под контролем</h2>
+        <p class="section-desc reveal">Установка занимает часы, а не недели. Без модификации техники.</p>
+        <div class="steps">
+            <div class="step reveal">
+                <div class="step-number">01</div>
+                <h3>Устанавливаем датчики</h3>
+                <p>На каждую единицу техники — за 1-2 часа. Без сверления, без модификаций. Работает с любыми марками.</p>
+                <div class="step-details">
+                    <div class="step-detail">Вибрация двигателя и мачты</div>
+                    <div class="step-detail">Температура гидравлики</div>
+                    <div class="step-detail">Состояние аккумулятора</div>
+                    <div class="step-detail">Удары и столкновения</div>
+                    <div class="step-detail">Моточасы и перемещения</div>
+                </div>
+            </div>
+            <div class="step reveal reveal-delay-1">
+                <div class="step-number">02</div>
+                <h3>Данные собираются 24/7</h3>
+                <p>Датчики передают информацию в реальном времени. Вы видите состояние парка в любой момент — с телефона или компьютера.</p>
+                <div class="step-details">
+                    <div class="step-detail">Автоматический сбор данных</div>
+                    <div class="step-detail">Доступ с любого устройства</div>
+                    <div class="step-detail">Понятные отчёты</div>
+                </div>
+            </div>
+            <div class="step reveal reveal-delay-2">
+                <div class="step-number">03</div>
+                <h3>Получаете аналитику</h3>
+                <p>Система анализирует данные и предупреждает о проблемах заранее. Не когда сломалось, а когда ещё можно спланировать ремонт.</p>
+                <div class="step-details">
+                    <div class="step-detail">Предупреждения о проблемах</div>
+                    <div class="step-detail">Отчёты по загрузке парка</div>
+                    <div class="step-detail">Контроль операторов</div>
+                    <div class="step-detail">Рекомендации по обслуживанию</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- COMPARISON -->
+<section id="compare">
+    <div class="container">
+        <div class="section-label reveal">Сравнение</div>
+        <h2 class="section-title reveal">Без аналитики vs. с аналитикой</h2>
+        <p class="section-desc reveal">Как меняется управление складской техникой, когда появляются данные.</p>
+        <div class="comparison">
+            <div class="compare-card bad reveal">
+                <h3>&#10060; Без аналитики</h3>
+                <div class="compare-item">
+                    <span class="compare-item-icon">&#128308;</span>
+                    <p>Техника ломается внезапно — простой 1-3 дня</p>
+                </div>
+                <div class="compare-item">
+                    <span class="compare-item-icon">&#128308;</span>
+                    <p>Аварийный ремонт в 2-3 раза дороже планового</p>
+                </div>
+                <div class="compare-item">
+                    <span class="compare-item-icon">&#128308;</span>
+                    <p>Непонятно, какая техника нужна, а какая простаивает</p>
+                </div>
+                <div class="compare-item">
+                    <span class="compare-item-icon">&#128308;</span>
+                    <p>Батареи умирают раньше срока</p>
+                </div>
+                <div class="compare-item">
+                    <span class="compare-item-icon">&#128308;</span>
+                    <p>Бюджет — «пальцем в небо»</p>
+                </div>
+                <div class="compare-savings">
+                    <p>Типичные потери (20 единиц):</p>
+                    <div class="save-value">~3 000 000 &#8381;/год</div>
+                </div>
+            </div>
+            <div class="compare-card good reveal reveal-delay-1">
+                <h3>&#9989; С нашей аналитикой</h3>
+                <div class="compare-item">
+                    <span class="compare-item-icon">&#128994;</span>
+                    <p>Предупреждение о проблемах за 2-6 недель</p>
+                </div>
+                <div class="compare-item">
+                    <span class="compare-item-icon">&#128994;</span>
+                    <p>Плановый ремонт по данным — дешевле и без простоя</p>
+                </div>
+                <div class="compare-item">
+                    <span class="compare-item-icon">&#128994;</span>
+                    <p>Полная картина загрузки и состояния парка</p>
+                </div>
+                <div class="compare-item">
+                    <span class="compare-item-icon">&#128994;</span>
+                    <p>Мониторинг батарей продлевает жизнь на 20-30%</p>
+                </div>
+                <div class="compare-item">
+                    <span class="compare-item-icon">&#128994;</span>
+                    <p>Прогнозируемый бюджет на обслуживание</p>
+                </div>
+                <div class="compare-savings">
+                    <p>Экономия (20 единиц):</p>
+                    <div class="save-value">500 000 — 1 500 000 &#8381;/год</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- EQUIPMENT -->
+<section id="equipment">
+    <div class="container">
+        <div class="section-label reveal">Совместимость</div>
+        <h2 class="section-title reveal">Подключаем любую складскую технику</h2>
+        <p class="section-desc reveal">Работаем с любыми марками — европейские, японские, китайские. Датчики внешние, не зависят от электроники техники.</p>
+        <div class="equip-grid">
+            <div class="equip-item reveal">
+                <div class="equip-icon">&#9878;</div>
+                <h4>Электро-погрузчики</h4>
+            </div>
+            <div class="equip-item reveal reveal-delay-1">
+                <div class="equip-icon">&#9881;</div>
+                <h4>Дизельные погрузчики</h4>
+            </div>
+            <div class="equip-item reveal reveal-delay-2">
+                <div class="equip-icon">&#8693;</div>
+                <h4>Ричтраки</h4>
+            </div>
+            <div class="equip-item reveal reveal-delay-3">
+                <div class="equip-icon">&#9650;</div>
+                <h4>Штабелёры</h4>
+            </div>
+            <div class="equip-item reveal">
+                <div class="equip-icon">&#10145;</div>
+                <h4>Складские тягачи</h4>
+            </div>
+            <div class="equip-item reveal reveal-delay-1">
+                <div class="equip-icon">&#9654;</div>
+                <h4>Электро-тележки</h4>
+            </div>
+            <div class="equip-item reveal reveal-delay-2">
+                <div class="equip-icon">&#8679;</div>
+                <h4>Подъёмники</h4>
+            </div>
+            <div class="equip-item reveal reveal-delay-3">
+                <div class="equip-icon">&#9745;</div>
+                <h4>Комплектовщики</h4>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- DOUBTS -->
+<section id="faq">
+    <div class="container">
+        <div class="section-label reveal">Частые вопросы</div>
+        <h2 class="section-title reveal">У вас есть сомнения?</h2>
+        <div class="doubts-list">
+            <div class="doubt-item reveal" onclick="this.classList.toggle('open')">
+                <div class="doubt-q">А если данные будут неточными?</div>
+                <div class="doubt-a">Пилот длится 2 месяца — вы сами увидите точность на своей технике. Датчики вибрации предсказывают поломки с точностью до 80%. Это не гадание, а физика. За плечами — тысячи внедрений по всему миру (SKF, Caterpillar, Komatsu).</div>
+            </div>
+            <div class="doubt-item reveal reveal-delay-1" onclick="this.classList.toggle('open')">
+                <div class="doubt-q">Нам это сложно внедрить</div>
+                <div class="doubt-a">Установка датчиков на одну единицу — 1-2 часа. Без сверления, без модификаций, без остановки техники. Работает с любым оборудованием, включая китайское без CAN-шины.</div>
+            </div>
+            <div class="doubt-item reveal reveal-delay-2" onclick="this.classList.toggle('open')">
+                <div class="doubt-q">У нас и так всё более-менее работает</div>
+                <div class="doubt-a">Так кажется, пока не посмотришь данные. Типичная находка на пилоте: 15-20% парка перегружено, 10-15% простаивает, 2-3 единицы уже на грани поломки — а вы не знали. Пилот бесплатный — проверьте сами.</div>
+            </div>
+            <div class="doubt-item reveal reveal-delay-3" onclick="this.classList.toggle('open')">
+                <div class="doubt-q">Зачем мне данные без ремонта?</div>
+                <div class="doubt-a">Данные — это контроль. Вы сами решаете, кто ремонтирует — но теперь на основе фактов, а не догадок. Плановый ремонт по данным обходится в 2-3 раза дешевле аварийного. Вы экономите, даже если ремонтирует кто-то другой.</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- WHY NOW -->
+<section id="why-now">
+    <div class="container">
+        <div class="section-label reveal">Почему сейчас</div>
+        <h2 class="section-title reveal">Рынок изменился — старые подходы не работают</h2>
+        <div class="why-now-grid">
+            <div class="why-now-card reveal">
+                <div class="why-now-icon">&#128184;</div>
+                <div>
+                    <h4>Техника подорожала на 40-80%</h4>
+                    <p>Новый погрузчик стоит как квартира. Нужно выжимать максимум из того, что есть.</p>
+                </div>
+            </div>
+            <div class="why-now-card reveal reveal-delay-1">
+                <div class="why-now-icon">&#9202;</div>
+                <div>
+                    <h4>Запчасти — месяцы ожидания</h4>
+                    <p>Серый рынок, 2-6 месяцев на доставку, цены x2-3. Лучше предотвратить поломку, чем ждать запчасть.</p>
+                </div>
+            </div>
+            <div class="why-now-card reveal reveal-delay-2">
+                <div class="why-now-icon">&#127759;</div>
+                <div>
+                    <h4>Западные сервисы ушли</h4>
+                    <p>Toyota, Jungheinrich, KION — привычные сервисные программы больше не работают. Нужны альтернативы.</p>
+                </div>
+            </div>
+            <div class="why-now-card reveal reveal-delay-3">
+                <div class="why-now-icon">&#127464;&#127475;</div>
+                <div>
+                    <h4>Китайская техника непредсказуема</h4>
+                    <p>Heli, JAC, Lonking заполняют склады — но качество нестабильно. Мониторинг даёт контроль над неизвестным.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- FORM -->
+<section class="form-section" id="pilot">
+    <div class="container">
+        <div class="form-wrapper">
+            <div class="section-label reveal">Бесплатный пилот</div>
+            <h2 class="reveal">Попробуйте на своей технике</h2>
+            <p class="form-sub reveal">Установим датчики на 5-10 единиц. Бесплатно. Через 2 месяца — полный отчёт с данными. Никаких обязательств.</p>
+            <form class="form reveal" onsubmit="handleSubmit(event)">
+                <input type="text" name="name" placeholder="Ваше имя" required>
+                <input type="tel" name="phone" placeholder="Телефон" required>
+                <input type="text" name="company" placeholder="Компания" required>
+                <button type="submit" class="btn-primary">Записаться на пилот &#8594;</button>
+            </form>
+            <p class="form-note reveal">Перезвоним в течение рабочего дня. Расскажем детали и ответим на вопросы.</p>
+        </div>
+    </div>
+</section>
+
+<!-- FOOTER -->
+<footer class="footer">
+    <div class="container">
+        <p><span class="footer-brand">Складская аналитика</span> — IoT-мониторинг складской техники</p>
+        <p style="margin-top: 8px;">Москва</p>
+    </div>
+</footer>
+
+<script>
+    // Scroll reveal
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                entry.target.classList.add('visible');
+            }
+        });
+    }, { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
+
+    document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+    // Form handler
+    function handleSubmit(e) {
+        e.preventDefault();
+        const form = e.target;
+        const btn = form.querySelector('button');
+        const origText = btn.innerHTML;
+
+        btn.innerHTML = '&#10003; Заявка отправлена!';
+        btn.style.background = '#059669';
+
+        setTimeout(() => {
+            btn.innerHTML = origText;
+            btn.style.background = '';
+            form.reset();
+        }, 3000);
+    }
+
+    // Smooth header background on scroll
+    const header = document.querySelector('.header');
+    window.addEventListener('scroll', () => {
+        if (window.scrollY > 50) {
+            header.style.background = 'rgba(10, 14, 26, 0.95)';
+        } else {
+            header.style.background = 'rgba(10, 14, 26, 0.85)';
+        }
+    });
+</script>
+
+</body>
+</html>
